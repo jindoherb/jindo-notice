@@ -114,6 +114,7 @@ try:  # PNG(이미지판)도 같이 만든다
     from PIL import Image
     im = Image.open("notice.png").convert("RGB")
     im.save("notice.jpg", "JPEG", quality=95, subsampling=0, optimize=True)
+    im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save("notice.gif", optimize=True)
 except Exception as ex:
     print("PNG 생략:", ex)
 print("done")
