@@ -1,77 +1,97 @@
 #!/usr/bin/env python3
-"""config.json -> notice.html (인라인 CSS만 사용, script/iframe/외부 CSS 없음)"""
-import calendar, json, sys, html
-from datetime import date
+"""config.json -> notice.html / index.html / notice.png
 
-cfg_path = sys.argv[1] if len(sys.argv) > 1 else "config.json"
-out_path = sys.argv[2] if len(sys.argv) > 2 else "notice.html"
-cfg = json.load(open(cfg_path, encoding="utf-8"))
+달력 서식: 일요일 시작, 일=붉은 배경, 토=초록 배경, 공휴일=붉은 글씨.
+인라인 CSS만 사용(script/iframe/외부 CSS 없음)이라 스마트스토어 HTML 칸에 붙여넣을 수 있다.
+사용: python3 build.py [config.json]
+"""
+import html, json, sys
+from datetime import date, timedelta
 
-DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-HEAD = ["월", "화", "수", "목", "금", "토", "일"]
-COL = {  # 배경, 글자
-    "ship": ("#ffffff", "#1a7f37", "택배발송"),
-    "no": ("#fdeceb", "#c62828", "택배불가"),
-    "special": ("#fff4e0", "#b26a00", ""),
-}
+cfg = json.load(open(sys.argv[1] if len(sys.argv) > 1 else "config.json", encoding="utf-8"))
+KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]   # 일요일 시작
+HEAD = ["일", "월", "화", "수", "목", "금", "토"]
 e = html.escape
 
+RED, BLUE, BLACK = "#ff0000", "#0066cc", "#111111"
+BG_SUN, BG_SAT, BG_HEAD = "#ffab99", "#e3fbc8", "#f7f7f7"
 
-def cell(d, ov):
-    key = d.isoformat()
-    o = ov.get(key)
-    status = o["status"] if o else cfg["weekly_rule"][DAYS[d.weekday()]]
-    bg, fg, default = COL[status]
-    label = (o or {}).get("label") or default
+
+def cell(d):
+    idx = (d.weekday() + 1) % 7            # 월=0 → 일=0 기준으로 변환
+    key = KEYS[idx]
+    base = cfg["weekly"][key]
+    ov = cfg.get("overrides", {}).get(d.isoformat(), {})
+    label = ov.get("label", base["label"])
+    sub = ov.get("sub", "")
+    holiday = ov.get("holiday", False)
+
+    bg, color = "#ffffff", BLACK
+    if key == "sun":
+        bg, color = BG_SUN, RED
+    elif key == "sat":
+        bg, color = BG_SAT, BLUE
+    if holiday:
+        bg, color = "#ffffff", RED
+
+    sub_html = (f'<div style="font-size:12px;color:{RED};margin-top:2px;">({e(sub)})</div>'
+                if sub else "")
     return (
-        f'<td style="border:1px solid #ddd;background:{bg};text-align:center;'
-        f'padding:8px 2px;height:54px;vertical-align:top;font-size:13px;">'
-        f'<div style="color:#666;font-size:12px;">{d.month}/{d.day}</div>'
-        f'<div style="color:{fg};font-weight:bold;margin-top:4px;">{e(label)}</div></td>'
+        f'<td style="border:1px solid #d9d9d9;background:{bg};text-align:right;'
+        f'vertical-align:top;padding:10px 12px;height:66px;">'
+        f'<div style="font-size:13px;color:{color};">{d.month}/{d.day}</div>'
+        f'<div style="font-size:16px;color:{color};margin-top:4px;">{e(label)}</div>'
+        f'{sub_html}</td>'
     )
 
 
-def month_table(ym):
-    y, m = map(int, ym.split("-"))
-    cal = calendar.Calendar(firstweekday=0)
-    rows = []
-    for week in cal.monthdatescalendar(y, m):
-        tds = []
-        for d in week:
-            if d.month != m:
-                tds.append('<td style="border:1px solid #ddd;background:#fafafa;"></td>')
-            else:
-                tds.append(cell(d, cfg.get("overrides", {})))
-        rows.append("<tr>" + "".join(tds) + "</tr>")
-    th = "".join(
-        f'<th style="border:1px solid #ddd;background:#f2f2f2;padding:6px 0;font-size:13px;'
-        f'color:{"#c62828" if i == 6 else "#333"};">{h}</th>'
-        for i, h in enumerate(HEAD)
-    )
-    return (
-        f'<div style="font-size:18px;font-weight:bold;margin:22px 0 8px;color:#222;">{y}년 {m}월</div>'
-        f'<table style="width:100%;border-collapse:collapse;table-layout:fixed;">'
-        f"<thead><tr>{th}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
-    )
+start = date.fromisoformat(cfg["calendar"]["start"])
+assert (start.weekday() + 1) % 7 == 0, "calendar.start 는 일요일이어야 합니다"
 
-
-NOTE = {
-    "head": 'text-align:center;font-size:22px;font-weight:bold;color:#c62828;margin:34px 0 12px;',
-    "body": 'font-size:15px;line-height:1.7;color:#333;margin:8px 0;text-align:center;',
-    "warn": 'font-size:14px;line-height:1.7;color:#c62828;margin:12px 0;text-align:center;',
-    "info": 'font-size:14px;line-height:1.7;color:#1a6b3c;margin:12px 0;text-align:center;',
-}
+th = "".join(
+    f'<th style="border:1px solid #d9d9d9;background:{BG_HEAD};padding:14px 0;'
+    f'font-size:16px;font-weight:normal;color:{RED if i == 0 else BLUE if i == 6 else BLACK};">{h}</th>'
+    for i, h in enumerate(HEAD)
+)
+rows = []
+for w in range(cfg["calendar"]["weeks"]):
+    tds = "".join(cell(start + timedelta(days=w * 7 + i)) for i in range(7))
+    rows.append(f"<tr>{tds}</tr>")
 
 parts = [
-    '<div style="max-width:860px;margin:0 auto;padding:20px 10px;'
+    "<div style=\"max-width:860px;margin:0 auto;padding:10px 0;"
     "font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;\">",
-    f'<div style="text-align:center;font-size:24px;font-weight:bold;color:#1d3f72;margin-bottom:4px;">{e(cfg["title"])}</div>',
-    f'<div style="text-align:center;font-size:12px;color:#888;">{cfg["updated"]} 기준</div>',
+    '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">',
+    f"<thead><tr>{th}</tr></thead><tbody>{''.join(rows)}</tbody></table>",
 ]
-parts += [month_table(ym) for ym in cfg["months"]]
-for n in cfg["notices"]:
+NOTE = {
+    "head": "text-align:center;font-size:22px;font-weight:bold;color:#c62828;margin:34px 0 12px;",
+    "body": "font-size:15px;line-height:1.7;color:#333;margin:8px 0;text-align:center;",
+    "warn": "font-size:14px;line-height:1.7;color:#c62828;margin:12px 0;text-align:center;",
+    "info": "font-size:14px;line-height:1.7;color:#1a6b3c;margin:12px 0;text-align:center;",
+}
+for n in cfg.get("notices", []):
     parts.append(f'<div style="{NOTE[n["style"]]}">{e(n["text"])}</div>')
 parts.append("</div>")
+frag = "\n".join(parts)
 
-open(out_path, "w", encoding="utf-8").write("\n".join(parts))
-print("wrote", out_path, len("\n".join(parts)), "bytes")
+open("notice.html", "w", encoding="utf-8").write(frag)
+open("index.html", "w", encoding="utf-8").write(
+    '<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<title>택배 발송 안내</title></head><body style="margin:0;background:#fff;">\n'
+    + frag + "\n</body></html>\n"
+)
+
+try:  # PNG(이미지판)도 같이 만든다
+    from playwright.sync_api import sync_playwright
+    import os
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 880, "height": 600}, device_scale_factor=1)
+        pg.goto("file://" + os.path.abspath("index.html"))
+        pg.locator("div").first.screenshot(path="notice.png")
+        b.close()
+except Exception as ex:
+    print("PNG 생략:", ex)
+print("done")
