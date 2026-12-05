@@ -106,10 +106,14 @@ try:  # PNG(이미지판)도 같이 만든다
     import os
     with sync_playwright() as p:
         b = p.chromium.launch()
-        pg = b.new_page(viewport={"width": 880, "height": 600}, device_scale_factor=1)
+        # 2배 해상도(1720px)로 그려서 확대/모바일에서도 선명하게
+        pg = b.new_page(viewport={"width": 880, "height": 600}, device_scale_factor=2)
         pg.goto("file://" + os.path.abspath("index.html"))
         pg.locator("div").first.screenshot(path="notice.png")
         b.close()
+    from PIL import Image
+    im = Image.open("notice.png").convert("RGB")
+    im.save("notice.jpg", "JPEG", quality=95, subsampling=0, optimize=True)
 except Exception as ex:
     print("PNG 생략:", ex)
 print("done")
