@@ -101,7 +101,7 @@ open("index.html", "w", encoding="utf-8").write(
     + frag + "\n</body></html>\n"
 )
 
-try:  # PNG(이미지판)도 같이 만든다
+try:  # PNG(이미지판)도 같이 만든다 (스마트스토어는 PNG만 불러와짐)
     from playwright.sync_api import sync_playwright
     import os
     with sync_playwright() as p:
@@ -111,10 +111,6 @@ try:  # PNG(이미지판)도 같이 만든다
         pg.goto("file://" + os.path.abspath("index.html"))
         pg.locator("div").first.screenshot(path="notice.png")
         b.close()
-    from PIL import Image
-    im = Image.open("notice.png").convert("RGB")
-    im.save("notice.jpg", "JPEG", quality=95, subsampling=0, optimize=True)
-    im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save("notice.gif", optimize=True)
 except Exception as ex:
     print("PNG 생략:", ex)
 print("done")
