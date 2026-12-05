@@ -90,6 +90,8 @@ NOTE = {
 }
 for n in cfg.get("notices", []):
     parts.append(f'<div style="{NOTE[n["style"]]}">{e(n["text"])}</div>')
+if cfg.get("footer"):
+    parts.append(f'<div style="text-align:right;font-size:12px;color:#999;margin-top:6px;">{e(cfg["footer"])}</div>')
 parts.append("</div>")
 frag = "\n".join(parts)
 
