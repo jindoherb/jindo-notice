@@ -58,9 +58,27 @@ for w in range(cfg["calendar"]["weeks"]):
     tds = "".join(cell(start + timedelta(days=w * 7 + i)) for i in range(7))
     rows.append(f"<tr>{tds}</tr>")
 
+SERIF = "'Nanum Myeongjo','Batang','Noto Serif KR','Noto Serif CJK KR',serif"
+heading_html = ""
+h = cfg.get("heading")
+if h:
+    subs = "".join(
+        f'<div style="font-size:20px;line-height:1.7;color:#0088dd;font-style:italic;">{e(s)}</div>'
+        for s in h.get("sub", [])
+    )
+    heading_html = (
+        f'<div style="text-align:center;font-family:{SERIF};margin:0 0 56px;">'
+        f'<div style="font-size:44px;line-height:1;color:#c8c8c8;font-weight:bold;">&#8220;</div>'
+        f'<div style="font-size:34px;line-height:1.4;color:#ff0000;font-style:italic;margin:4px 0 8px;">{e(h["title"])}</div>'
+        f"{subs}"
+        f'<div style="font-size:44px;line-height:1;color:#c8c8c8;font-weight:bold;margin-top:8px;">&#8221;</div>'
+        f"</div>"
+    )
+
 parts = [
     "<div style=\"max-width:860px;margin:0 auto;padding:10px 0;"
     "font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;\">",
+    heading_html,
     '<table style="width:100%;border-collapse:collapse;table-layout:fixed;">',
     f"<thead><tr>{th}</tr></thead><tbody>{''.join(rows)}</tbody></table>",
 ]
